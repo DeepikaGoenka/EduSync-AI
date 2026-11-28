@@ -59,6 +59,39 @@ public class MaterialRetrievalService {
     }
 
     /**
+     * Quick check done in code (not by the model): do the notes mention the subject of the question at all?
+     * "Explain min-max normalization" -> yes (the notes contain "normalization"); "Who won the cricket
+     * world cup" -> no. When this is false the question is simply not covered by the notes.
+     */
+    public boolean mentionsQuery(String query) {
+        List<String> words = keywords(query);
+        if (words.isEmpty()) {
+            return false;
+        }
+        // very short stems such as "min" or "max" match everywhere; judge by the longer ones when there are any
+        List<String> strong = new ArrayList<>();
+        for (String w : words) {
+            if (w.length() >= 4) {
+                strong.add(w);
+            }
+        }
+        List<String> judge = strong.isEmpty() ? words : strong;
+
+        String notes = cleanedNotes().toLowerCase(Locale.ROOT);
+        int found = 0;
+        for (String w : judge) {
+            if (notes.contains(w)) {
+                found++;
+            }
+        }
+        // one or two important words: all of them must be in the notes; more than that: two thirds of them
+        if (judge.size() <= 2) {
+            return found == judge.size();
+        }
+        return found * 3 >= judge.size() * 2;
+    }
+
+    /**
      * The k most relevant passages for the query, in the order they appear in the notes.
      * Falls back to the start of the notes if embeddings are unavailable.
      */

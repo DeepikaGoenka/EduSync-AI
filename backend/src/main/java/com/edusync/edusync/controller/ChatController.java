@@ -27,6 +27,10 @@ public class ChatController {
     private static final int PASSAGES = 7;
     private static final int MAX_CONTEXT_CHARS = 6300;
 
+    private static final String NOT_COVERED =
+            "This question is not covered in your uploaded study material. "
+            + "Please ask a question related to your uploaded material or switch to General Mode.";
+
     // finished jobs are forgotten after one hour
     private static final long JOB_KEEP_MILLIS = 60L * 60L * 1000L;
 
@@ -148,6 +152,12 @@ public class ChatController {
                 return "Please upload your study material first, or switch to General Mode.";
             }
 
+            // The "not covered" decision is made here in code. A small model often says "not covered"
+            // even when the passages contain the answer, so it is not asked to decide that.
+            if (!retrieval.mentionsQuery(q)) {
+                return NOT_COVERED;
+            }
+
             // Only the passages of the notes that match the question are sent to the model,
             // so the answer can come from ANY part of long notes.
             String context = retrieval.relevantText(q, PASSAGES, MAX_CONTEXT_CHARS);
@@ -163,12 +173,11 @@ public class ChatController {
                        Use headings or bullet points when that makes the answer clearer, and keep
                        the technical terms and examples used in the notes.
                     4. Do not use general knowledge to fill gaps.
-                    5. Reply "not covered" ONLY if the passages contain nothing relevant to the question.
-                       If they contain relevant information, answer from it, even if it is only part of the
-                       answer. In the "not covered" case reply with exactly this message and nothing else:
-
-                       This question is not covered in your uploaded study material. Please ask a question related to your uploaded material or switch to General Mode.
-
+                    5. The passages were selected because they mention the topic of the question, so
+                       answer from them, even if they cover only part of it. Never say that the question
+                       is not covered. If a detail is not in the passages, simply leave it out. The
+                       passages can start or end in the middle of a sentence, and a heading may be
+                       missing; use the formulas, definitions and examples that are there.
                     6. Copy names, numbers, formulas and examples exactly as they are written in the
                        passages. Do NOT invent numbers, labels, section numbers or page numbers, and
                        ignore page numbers, footers and heading numbers such as "8.4".
